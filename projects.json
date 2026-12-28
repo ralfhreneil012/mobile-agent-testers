@@ -1,0 +1,70 @@
+{
+  "projects": {
+    "ezypas": {
+      "description": "EzyPAS — Activation, Ed25519 Licensing & OTA Release Portal",
+      "source_repo": "ralfhreneil012/ezypas",
+      "ref": "master",
+      "app_id": "com.example.ezypas",
+      "framework": "flutter",
+      "local_path": "D:/Rap/ezypas"
+    },
+    "ezypos": {
+      "description": "EzyPOS — Offline-First Retail & F&B POS (360x640 handheld to counter)",
+      "source_repo": "ralfhreneil012/ezypos",
+      "ref": "main",
+      "app_id": "com.ezypos.app",
+      "framework": "flutter",
+      "local_path": "D:/Rap/ezypos"
+    },
+    "ezyboh": {
+      "description": "EzyBOH — Cloud Back-of-House Management Portal",
+      "source_repo": "ralfhreneil012/ezyboh",
+      "ref": "main",
+      "app_id": "com.example.ezyboh",
+      "framework": "flutter",
+      "local_path": "D:/Rap/ezyboh"
+    },
+    "kwikpos_lite": {
+      "description": "KwikPOS Lite / PRO — Counter POS, Self-Order Kiosk & KDS",
+      "source_repo": "oct-ph/kwikpos_lite",
+      "ref": "master",
+      "app_id": "com.oneclicktech.kwikpos_lite",
+      "framework": "flutter",
+      "local_path": "D:/KwikPOS/kwikpos_lite"
+    },
+    "kwikpos_connect": {
+      "description": "KwikPOS Connect — Terminal Activation & Credential Provisioning Portal",
+      "source_repo": "oct-ph/kwikpos_connect",
+      "ref": "Desktop-Fix",
+      "app_id": "com.example.kwikpos_connect",
+      "framework": "flutter",
+      "local_path": "D:/KwikPOS/kwikpos_connect"
+    }
+  },
+  "presets": {
+    "scale-quick": {
+      "description": "Fast Android scale sweep (free Linux runners): 360x640 POS compact + 360x640 @ 1.35x text + 200% font scale",
+      "android_personas": "pos_compact,pos_compact_large,grace",
+      "ios_personas": "none",
+      "brief": "briefs/scale.md"
+    },
+    "scale-android": {
+      "description": "Full Android viewport & font-scale matrix: 360x640 (1.0x & 1.35x), small phone 1.3x, Pixel 7 200% font, and Pixel Tablet",
+      "android_personas": "pos_compact,pos_compact_large,anna,grace,lucia,tablet_scale",
+      "ios_personas": "none",
+      "brief": "briefs/scale.md"
+    },
+    "scale-cross-platform": {
+      "description": "Android + iOS scale matrix (uses macOS runners for iPhone SE & iPad accessibility text sizes)",
+      "android_personas": "pos_compact,pos_compact_large,grace,tablet_scale",
+      "ios_personas": "sven,jonas,minjun",
+      "brief": "briefs/scale.md"
+    },
+    "explore-default": {
+      "description": "General exploratory bug hunt (Android only by default to save macOS minutes)",
+      "android_personas": "pos_compact,anna,malik,grace",
+      "ios_personas": "none",
+      "brief": "AGENT_BRIEF.md"
+    }
+  }
+}

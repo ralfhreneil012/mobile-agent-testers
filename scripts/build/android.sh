@@ -20,6 +20,11 @@ if [ -n "${BUILD_COMMAND:-}" ]; then
   FW=custom; q bash -c "$BUILD_COMMAND" || fail; OUT=${ARTIFACT:?ARTIFACT (path of the .apk) is required with BUILD_COMMAND}
 else build_args || exit 1; case "$FW" in
   flutter)
+    if [ -n "${APP_DOTENV:-}" ]; then
+      (umask 077; printf '%s\n' "$APP_DOTENV" > .env)
+    elif [ ! -f .env ] && grep -qE '^[[:space:]]*-[[:space:]]*\.env([[:space:]#]|$)' pubspec.yaml 2>/dev/null; then
+      if [ -f .env.example ]; then cp .env.example .env; else : > .env; fi
+    fi
     . "$ROOT/scripts/build/flutter_sdk.sh"; flutter_sdk || fail
     q flutter pub get || fail
     # Debug, like the iOS Simulator build: no signing key needed, a faster build,

@@ -29,6 +29,18 @@ export APP_ID
 # scripts/device_state.py already refuses such a value; the same rule applies here.
 case "$APP_ID" in ""|*[!A-Za-z0-9._-]*) echo "::error::invalid app id from the APK or app_id: refusing to pass it to adb"; exit 1 ;; esac
 adb install -r -g app.apk || adb install -r app.apk
+if [ -n "${SCREEN_SIZE:-}" ]; then
+  case "$SCREEN_SIZE" in
+    [1-9][0-9]*x[1-9][0-9]*) adb shell wm size "$SCREEN_SIZE" ;;
+    *) echo "::error::invalid SCREEN_SIZE ($SCREEN_SIZE)"; exit 1 ;;
+  esac
+fi
+if [ -n "${DENSITY:-}" ]; then
+  case "$DENSITY" in
+    ""|*[!0-9]*) echo "::error::invalid DENSITY ($DENSITY)"; exit 1 ;;
+    *) adb shell wm density "$DENSITY" ;;
+  esac
+fi
 adb shell settings put system font_scale "${FONT_SCALE:-1.0}"
 [ "${THEME:-light}" = dark ] && adb shell cmd uimode night yes
 # High contrast text and color blindness filter. Animations are already off on every emulator (disable-animations in the workflow).
@@ -128,7 +140,10 @@ export ECR_REAL_ADB
 # Read is the files the briefs name (not the workspace: .git/config holds a token), writes stay
 # in results/. No `cat`: Read covers the same files.
 ALLOWED="Bash(adb:*),Bash(python3 scripts/android/screen.py:*),Bash(python3 scripts/android/type.py:*),Bash(sleep:*),Bash(ls:*),Bash(mkdir:*),Read(AGENT_BRIEF.md),Read(briefs/**),Read(personas.json),Read(bug_report.md),Read(test_account.md),Read(results/**),Write(./results/**),Edit(./results/**)"
-SETTINGS="Device: ${DEVICE}, font scale x${FONT_SCALE:-1.0}, theme ${THEME:-light}${A11Y}, language $LOCALE."
+VIEWPORT_NOTE=""
+[ -n "${SCREEN_SIZE:-}" ] && VIEWPORT_NOTE=", viewport ${SCREEN_SIZE}px"
+[ -n "${DENSITY:-}" ] && VIEWPORT_NOTE="${VIEWPORT_NOTE} @ ${DENSITY}dpi"
+SETTINGS="Device: ${DEVICE}${VIEWPORT_NOTE}, font scale x${FONT_SCALE:-1.0}, theme ${THEME:-light}${A11Y}, language $LOCALE."
 # shellcheck source=scripts/tester_env.sh
 source scripts/tester_env.sh
 SETTINGS="$SETTINGS$ACCOUNT_NOTE"

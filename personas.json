@@ -90,6 +90,33 @@
     "device": {"name": "Pixel 8, Android 15", "profile": "pixel_8", "android_api": 35, "font_scale": 1.0, "theme": "dark"}
   },
   {
+    "id": "pos_compact",
+    "platform": "android",
+    "profile": "Store cashier, 28, operates a compact 360x640 dp handheld Android terminal one-handed during rush hour.",
+    "goal": "Navigate every main screen, table, and modal dialog to ensure nothing overflows or gets clipped on a 360x640 viewport.",
+    "locale": "en-US",
+    "geo": [14.5995, 120.9842],
+    "device": {"name": "Handheld POS 360x640dp (720x1280 @ 320dpi), Android 14", "profile": "Nexus 5", "android_api": 34, "font_scale": 1.0, "theme": "light", "screen_size": "720x1280", "density": 320}
+  },
+  {
+    "id": "pos_compact_large",
+    "platform": "android",
+    "profile": "Store supervisor, 52, uses a compact 360x640 dp handheld terminal with 135% large font and dark mode.",
+    "goal": "Open forms, filter bars, dropdowns, and confirmation modals on a 360x640 screen with 1.35x text without losing buttons off-screen.",
+    "locale": "en-US",
+    "geo": [14.5995, 120.9842],
+    "device": {"name": "Handheld POS 360x640dp @ 135% font, Android 14", "profile": "Nexus 5", "android_api": 34, "font_scale": 1.35, "theme": "dark", "screen_size": "720x1280", "density": 320}
+  },
+  {
+    "id": "tablet_scale",
+    "platform": "android",
+    "profile": "Branch manager, 43, uses an Android counter tablet with 130% scaled text to review tables, forms, and reports.",
+    "goal": "Verify wide layouts, multi-column tables, and modals scale cleanly at 1.3x text on a tablet viewport.",
+    "locale": "en-US",
+    "geo": [14.5995, 120.9842],
+    "device": {"name": "Counter Tablet @ 130% font, Android 14", "profile": "pixel_tablet", "android_api": 34, "font_scale": 1.3, "theme": "light"}
+  },
+  {
     "id": "clara",
     "platform": "ios",
     "profile": "Designer, 34, notices every misaligned pixel, refuses location access.",

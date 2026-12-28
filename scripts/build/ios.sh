@@ -37,6 +37,11 @@ if [ -n "${BUILD_COMMAND:-}" ]; then
   FW=custom; q bash -c "$BUILD_COMMAND" || fail; OUT=${ARTIFACT:?ARTIFACT (path of the .app) is required with BUILD_COMMAND}
 else build_args || exit 1; case "$FW" in
   flutter)
+    if [ -n "${APP_DOTENV:-}" ]; then
+      (umask 077; printf '%s\n' "$APP_DOTENV" > .env)
+    elif [ ! -f .env ] && grep -qE '^[[:space:]]*-[[:space:]]*\.env([[:space:]#]|$)' pubspec.yaml 2>/dev/null; then
+      if [ -f .env.example ]; then cp .env.example .env; else : > .env; fi
+    fi
     . "$ROOT/scripts/build/flutter_sdk.sh"; flutter_sdk || fail
     # Flutter only builds debug for the Simulator; it runs standalone there
     q flutter pub get && q flutter build ios --simulator --debug ${BUILD_ARGV[@]+"${BUILD_ARGV[@]}"} || fail
