@@ -61,7 +61,7 @@ if ($originUrl -match "pierridotite/mobile-agent-testers") {
     $visInput = Read-Host "Create/use '$targetRepo' as [public] or [private]? (default: $Visibility)"
     if ($visInput -in @("public", "private")) { $Visibility = $visInput }
 
-    git remote rename origin upstream
+    git remote remove origin
     gh repo view $targetRepo *> $null
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Creating GitHub repository $targetRepo ($Visibility)..." -ForegroundColor Cyan
@@ -72,7 +72,19 @@ if ($originUrl -match "pierridotite/mobile-agent-testers") {
     }
 }
 
-$repo = (gh repo view --json nameWithOwner -q .nameWithOwner).Trim()
+# Remove any leftover 'upstream' remote so gh CLI never defaults to pierridotite/mobile-agent-testers
+$upstreamUrl = (git remote get-url upstream 2>$null)
+if ($upstreamUrl -match "pierridotite/mobile-agent-testers") {
+    git remote remove upstream 2>$null
+}
+
+$originUrl = (git remote get-url origin 2>$null).Trim()
+if ($originUrl -match "github\.com[:/]([^/]+/[^/.]+?)(?:\.git)?$") {
+    $repo = $Matches[1]
+} else {
+    $repo = (gh repo view --json nameWithOwner -q .nameWithOwner).Trim()
+}
+gh repo set-default $repo *> $null
 Write-Host "`nConfiguring mobile-agent-testers hub for: $repo" -ForegroundColor Green
 
 # 3. Locate OpenSSL (bundled with Git for Windows) & generate RSA-4096 keypair
@@ -90,6 +102,11 @@ if (-not $openssl) {
 $keyDir = Join-Path $HOME ".mobile-agent-testers"
 New-Item -ItemType Directory -Force -Path $keyDir | Out-Null
 $priv = Join-Path $keyDir (($repo -replace "/", "_") + ".pem")
+$legacyUpstreamPriv = Join-Path $keyDir "pierridotite_mobile-agent-testers.pem"
+if ((-not (Test-Path $priv)) -and (Test-Path $legacyUpstreamPriv) -and ($repo -ne "pierridotite/mobile-agent-testers")) {
+    Move-Item -Path $legacyUpstreamPriv -Destination $priv -Force
+    Write-Host "[OK] Migrated existing private decryption key to: $priv" -ForegroundColor Green
+}
 if (-not (Test-Path $priv)) {
     & $openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:4096 -out $priv 2>$null
     if ($LASTEXITCODE -ne 0) { Write-Host "[ERROR] Failed to generate RSA private key." -ForegroundColor Red; exit 1 }
@@ -101,14 +118,19 @@ if (-not (Test-Path $priv)) {
 if ($LASTEXITCODE -ne 0) { Write-Host "[ERROR] Failed to export public key." -ForegroundColor Red; exit 1 }
 
 # 4. Set ARTIFACT_PASSPHRASE
-$secrets = ((gh secret list -R $repo --json name -q ".[].name") -split "`r?`n") | Where-Object { $_ }
+$secrets = ((gh secret list -R $repo --json name -q ".[].name" 2>$null) -split "`r?`n") | Where-Object { $_ }
 if ($secrets -notcontains "ARTIFACT_PASSPHRASE") {
     $bytes = New-Object byte[] 32
     [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
     $passphrase = ($bytes | ForEach-Object { $_.ToString("x2") }) -join ""
     $passphrase | gh secret set ARTIFACT_PASSPHRASE -R $repo
+    $setExit = $LASTEXITCODE
     Remove-Variable passphrase
-    Write-Host "[OK] Secret ARTIFACT_PASSPHRASE configured." -ForegroundColor Green
+    if ($setExit -ne 0) {
+        Write-Host "[ERROR] Failed to set ARTIFACT_PASSPHRASE on $repo." -ForegroundColor Red
+        exit 1
+    }
+    Write-Host "[OK] Secret ARTIFACT_PASSPHRASE configured on $repo." -ForegroundColor Green
 }
 
 # Helper for secure hidden secret input
@@ -119,6 +141,10 @@ function Set-HiddenSecret([string]$SecretName, [string]$PromptText) {
         $plain = ([Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr)).Trim()
         if ($plain) {
             $plain | gh secret set $SecretName -R $repo
+            if ($LASTEXITCODE -ne 0) {
+                Write-Host "[ERROR] Failed to save secret $SecretName to $repo." -ForegroundColor Red
+                return $false
+            }
             Write-Host "[OK] Secret $SecretName saved to $repo." -ForegroundColor Green
             return $true
         }
@@ -158,9 +184,16 @@ if ($reconfig -match "^[Yy]") {
 
 # 6. Optional SOURCE_REPO_TOKEN for testing private GitHub repos (ezypas, ezypos, kwikpos_lite, etc.)
 if ($secrets -notcontains "SOURCE_REPO_TOKEN") {
-    Write-Host "`n[Optional] To build PRIVATE GitHub repositories (e.g. ezypas, ezypos, kwikpos_lite) from source," -ForegroundColor Cyan
-    Write-Host "create a Fine-Grained GitHub Personal Access Token with Read-Only 'Contents' access to your app repos."
-    Write-Host "(Skip this if you only plan to test public repos or pass prebuilt -ApkUrl links.)"
+    $ezypasVis = (gh repo view "ralfhreneil012/ezypas" --json visibility -q .visibility 2>$null)
+    if ($ezypasVis -eq "PRIVATE") {
+        Write-Host "`n[IMPORTANT] ralfhreneil012/ezypas is a PRIVATE GitHub repository!" -ForegroundColor Yellow
+        Write-Host "GitHub Actions in $repo needs SOURCE_REPO_TOKEN to clone private app repos from source." -ForegroundColor Yellow
+        Write-Host "Create a Fine-Grained Token at: https://github.com/settings/personal-access-tokens/new" -ForegroundColor Cyan
+        Write-Host "  -> Repository access: select ezypas (and ezypos / ezyboh / etc.)"
+        Write-Host "  -> Repository permissions -> Contents: Read-only"
+    } else {
+        Write-Host "`n[Optional] To build PRIVATE GitHub repositories from source, set a read-only SOURCE_REPO_TOKEN." -ForegroundColor Cyan
+    }
     $addToken = Read-Host "Set SOURCE_REPO_TOKEN now? (y/N)"
     if ($addToken -match "^[Yy]") {
         [void](Set-HiddenSecret "SOURCE_REPO_TOKEN" "Paste read-only GitHub PAT for SOURCE_REPO_TOKEN (hidden)")

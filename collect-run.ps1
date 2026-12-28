@@ -30,6 +30,16 @@ if (-not $bashExe) {
     exit 1
 }
 
+$upstreamUrl = (git remote get-url upstream 2>$null)
+if ($upstreamUrl -match "pierridotite/mobile-agent-testers") {
+    git remote remove upstream 2>$null
+}
+$originUrl = (git remote get-url origin 2>$null)
+if ($originUrl -and ($originUrl.Trim() -match "github\.com[:/]([^/]+/[^/.]+?)(?:\.git)?$")) {
+    $hubRepo = $Matches[1]
+    gh repo set-default $hubRepo *> $null
+}
+
 if (-not $RunId) {
     Write-Host "Fetching latest agent-testers.yml run ID..." -ForegroundColor Cyan
     $RunId = (gh run list --workflow agent-testers.yml -L 1 --json databaseId -q ".[0].databaseId").Trim()

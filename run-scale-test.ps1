@@ -103,6 +103,46 @@ if (-not $WebUrl -and -not $AppId) {
     $AppId = "com.example.app"
 }
 
+# Resolve hub repository from origin remote (ignoring any upstream remote)
+$hubRepo = ""
+$originUrl = (git remote get-url origin 2>$null)
+if ($originUrl) { $originUrl = $originUrl.Trim() }
+if ($originUrl -match "github\.com[:/]([^/]+/[^/.]+?)(?:\.git)?$") {
+    $hubRepo = $Matches[1]
+}
+
+if (-not $DryRun) {
+    if (-not $hubRepo -or $hubRepo -eq "pierridotite/mobile-agent-testers") {
+        Write-Host "`n[SETUP REQUIRED] Your hub repo still points to upstream ($originUrl)." -ForegroundColor Yellow
+        Write-Host "Run setup-hub.cmd once first to create your own GitHub tester repo & encryption key:" -ForegroundColor Cyan
+        Write-Host "  .\setup-hub.cmd`n" -ForegroundColor White
+        exit 1
+    }
+    $repoSecrets = ((gh secret list -R $hubRepo --json name -q ".[].name" 2>$null) -split "`r?`n") | Where-Object { $_ }
+    if (-not $Model) {
+        $hasClaude = ($repoSecrets -contains "CLAUDE_CODE_OAUTH_TOKEN") -or ($repoSecrets -contains "ANTHROPIC_API_KEY")
+        if (-not $hasClaude) {
+            if ($repoSecrets -contains "GEMINI_API_KEY") {
+                $Model = "gemini"
+                Write-Host "[Auto-Model] Detected GEMINI_API_KEY on $hubRepo -> using -Model gemini" -ForegroundColor DarkCyan
+            } elseif ($repoSecrets -contains "OPENAI_API_KEY") {
+                $Model = "codex"
+                Write-Host "[Auto-Model] Detected OPENAI_API_KEY on $hubRepo -> using -Model codex" -ForegroundColor DarkCyan
+            }
+        }
+    }
+    if ($Repo -and (-not $ApkUrl) -and ($repoSecrets -notcontains "SOURCE_REPO_TOKEN")) {
+        $targetVis = (gh repo view $Repo --json visibility -q .visibility 2>$null)
+        if ($targetVis -eq "PRIVATE") {
+            Write-Host "`n[BLOCKED] '$Repo' is a PRIVATE GitHub repository, and SOURCE_REPO_TOKEN is not set on $hubRepo." -ForegroundColor Yellow
+            Write-Host "Either:" -ForegroundColor Cyan
+            Write-Host "  1) Re-run .\setup-hub.cmd and set a read-only GitHub PAT as SOURCE_REPO_TOKEN, OR"
+            Write-Host "  2) Test via a prebuilt APK URL: .\run-scale-test.cmd -ApkUrl 'https://.../app.apk' -AppId '$AppId'`n"
+            exit 1
+        }
+    }
+}
+
 # 3. Optional: Sync local .env from project workspace to GitHub Secret APP_DOTENV
 if ($SyncDotEnvFromProject) {
     if (-not $localProjectPath) {
@@ -121,14 +161,16 @@ if ($SyncDotEnvFromProject) {
         if ($cont -notmatch "^[Yy]") { exit 1 }
     }
     if (-not $DryRun) {
-        $envContent | gh secret set APP_DOTENV
-        Write-Host "[OK] Uploaded $envFile to GitHub Secret APP_DOTENV." -ForegroundColor Green
+        $envContent | gh secret set APP_DOTENV -R $hubRepo
+        if ($LASTEXITCODE -ne 0) { Write-Error "Failed to set APP_DOTENV on $hubRepo"; exit 1 }
+        Write-Host "[OK] Uploaded $envFile to GitHub Secret APP_DOTENV on $hubRepo." -ForegroundColor Green
     }
     Remove-Variable envContent
 }
 
 # 4. Assemble workflow_dispatch inputs
 $wfArgs = @("workflow", "run", "agent-testers.yml")
+if ($hubRepo) { $wfArgs += @("-R", $hubRepo) }
 $wfArgs += @("-f", "android_personas=$AndroidPersonas")
 $wfArgs += @("-f", "ios_personas=$IosPersonas")
 $wfArgs += @("-f", "brief=$Brief")
@@ -171,21 +213,11 @@ if ($DryRun) {
     exit 0
 }
 
-if (-not $DryRun) {
-    $originUrl = (git remote get-url origin 2>$null)
-    if ($originUrl -match "pierridotite/mobile-agent-testers") {
-        Write-Host "`n[SETUP REQUIRED] Your hub repo still points to upstream ($originUrl)." -ForegroundColor Yellow
-        Write-Host "Run setup-hub.cmd once first to create your own GitHub tester repo & encryption key:" -ForegroundColor Cyan
-        Write-Host "  setup-hub.cmd`n" -ForegroundColor White
-        exit 1
-    }
-}
-
 & gh @wfArgs
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 Start-Sleep -Seconds 3
-$runId = (gh run list --workflow agent-testers.yml -L 1 --json databaseId -q ".[0].databaseId" 2>$null)
+$runId = (gh run list -R $hubRepo --workflow agent-testers.yml -L 1 --json databaseId -q ".[0].databaseId" 2>$null)
 Write-Host "`n[STARTED] GitHub Actions Run ID: $runId" -ForegroundColor Green
-Write-Host "Watch live progress:   gh run watch $runId"
-Write-Host "Collect & open report: .\collect-run.ps1 -RunId $runId -Dashboard"
+Write-Host "Watch live progress:   gh run watch $runId -R $hubRepo"
+Write-Host "Collect & open report: .\collect-run.cmd -RunId $runId -Dashboard"
