@@ -9,7 +9,8 @@
 #>
 param(
     [string]$RunId = "",
-    [switch]$Dashboard
+    [switch]$Dashboard,
+    [switch]$BuildLog
 )
 
 $ErrorActionPreference = "Continue"
@@ -58,6 +59,24 @@ if ($pyCmd) {
     $shimContent = "#!/usr/bin/env bash`nexec `"$pyPosix`" `"`$@`"`n"
     [System.IO.File]::WriteAllText((Join-Path $shimDir "python3"), $shimContent, (New-Object System.Text.UTF8Encoding($false)))
     $env:PATH = "$shimDir;$env:PATH"
+}
+
+if ($BuildLog) {
+    Write-Host "Downloading and decrypting build-log-android for run $RunId..." -ForegroundColor Cyan
+    $logOut = Join-Path $PSScriptRoot "runs\$RunId\build-log"
+    if (Test-Path $logOut) { Remove-Item -Recurse -Force $logOut }
+    New-Item -ItemType Directory -Force -Path $logOut | Out-Null
+    & gh run download $RunId -n build-log-android -D $logOut
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    $priv = Join-Path $HOME ".mobile-agent-testers\$(($hubRepo -replace '/', '_')).pem"
+    $openssl = "$env:ProgramFiles\Git\usr\bin\openssl.exe"
+    & $pyCmd.Source -c "import subprocess, tarfile, pathlib; d=pathlib.Path(r'$logOut'); k=subprocess.run([r'$openssl','pkeyutl','-decrypt','-inkey',r'$priv','-pkeyopt','rsa_padding_mode:oaep','-in',str(d/'build-log-android.key.bin')],capture_output=True,check=True).stdout.strip()+b'\n'; subprocess.run([r'$openssl','enc','-d','-aes-256-cbc','-pbkdf2','-in',str(d/'build-log-android.tgz.enc'),'-pass','stdin','-out',str(d/'out.tgz')],input=k,check=True); tarfile.open(d/'out.tgz','r:gz').extractall(d)"
+    $logFile = Join-Path $logOut "results\build-android.log"
+    if (Test-Path $logFile) {
+        Write-Host "`n=== Last 60 lines of $logFile ===" -ForegroundColor Yellow
+        Get-Content $logFile -Tail 60
+    }
+    exit 0
 }
 
 Write-Host "Downloading and decrypting results for run $RunId..." -ForegroundColor Cyan

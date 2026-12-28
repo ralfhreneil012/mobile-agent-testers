@@ -13,7 +13,7 @@ print(raw if isinstance(raw, str) else '')" "$f" 2>/dev/null) && [ -n "$v" ] && 
     done
     d=$(dirname "$d")
   done
-  v=${v%%@*}; v=${v:-stable}
+  v=${v%%@*}; v=${v:-${FLUTTER_VERSION:-stable}}
   # Reject option-like refs, traversal, spaces, and control chars before printing or calling git.
   if ! (LC_ALL=C; case "$v" in ""|-*|*..*|*//*|*/|*.|*[!A-Za-z0-9._/-]*) exit 1 ;; esac); then
     echo "::error::Invalid Flutter version in FVM config" >&2

@@ -20,6 +20,7 @@ param(
     [string]$AppId = "",
     [string]$AppDir = ".",
     [string]$Framework = "auto",
+    [string]$FlutterVersion = "",
     [string]$ApkUrl = "",
     [string]$WebUrl = "",
     [string]$AndroidPersonas = "",
@@ -192,6 +193,19 @@ if ($WebUrl) {
         $wfArgs += @("-f", "app_dir=$AppDir")
         $wfArgs += @("-f", "framework=$Framework")
         if ($Ref) { $wfArgs += @("-f", "ref=$Ref") }
+        if (-not $FlutterVersion -and ($Framework -in @("auto", "flutter"))) {
+            $flCmd = (Get-Command flutter -ErrorAction SilentlyContinue).Source
+            if ($flCmd) {
+                $verJsonPath = Join-Path (Split-Path (Split-Path $flCmd)) "bin\cache\flutter.version.json"
+                if (Test-Path $verJsonPath) {
+                    $verObj = Get-Content $verJsonPath -Raw | ConvertFrom-Json
+                    if ($verObj.flutterVersion -match "^[0-9]+\.[0-9]+\.[0-9]+$") {
+                        $FlutterVersion = $verObj.flutterVersion
+                    }
+                }
+            }
+        }
+        if ($FlutterVersion) { $wfArgs += @("-f", "flutter_version=$FlutterVersion") }
     }
 }
 
@@ -204,6 +218,7 @@ Write-Host "`n=== Triggering Mobile Agent Scale Test ===" -ForegroundColor Cyan
 Write-Host "Target:           $(if ($WebUrl) { $WebUrl } elseif ($ApkUrl) { $ApkUrl } else { "$Repo ($Ref)" })"
 Write-Host "App ID:           $AppId"
 Write-Host "Preset / Brief:   $Preset ($Brief)"
+if ($FlutterVersion) { Write-Host "Flutter SDK Pin:  $FlutterVersion (matched to local SDK)" }
 Write-Host "Android Personas: $AndroidPersonas"
 Write-Host "iOS Personas:     $IosPersonas"
 if ($Model) { Write-Host "Model Override:   $Model" }
