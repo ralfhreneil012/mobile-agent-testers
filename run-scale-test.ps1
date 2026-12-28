@@ -205,7 +205,13 @@ if ($WebUrl) {
                 }
             }
         }
-        if ($FlutterVersion) { $wfArgs += @("-f", "flutter_version=$FlutterVersion") }
+        if ($FlutterVersion -and (-not $DryRun) -and $hubRepo) {
+            $curVar = (gh variable get FLUTTER_VERSION -R $hubRepo 2>$null)
+            if ($curVar) { $curVar = $curVar.Trim() }
+            if ($curVar -ne $FlutterVersion) {
+                gh variable set FLUTTER_VERSION --body $FlutterVersion -R $hubRepo *> $null
+            }
+        }
     }
 }
 

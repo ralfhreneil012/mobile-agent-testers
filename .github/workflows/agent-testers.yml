@@ -29,9 +29,6 @@ on:
       framework:
         description: auto, flutter, expo, react-native, capacitor, nativescript, kmp, native or maui
         default: auto
-      flutter_version:
-        description: "Optional Flutter SDK tag/branch when the app has no .fvmrc (e.g. 3.44.8; empty = stable or FLUTTER_VERSION variable)"
-        default: ""
       android_build:
         description: "Custom Android build command or prebuilt download (optional, then set apk_path)"
         default: ""
@@ -176,7 +173,7 @@ jobs:
           APP_DOTENV: ${{ secrets.APP_DOTENV }}
           ARTIFACT: ${{ inputs.apk_path }}
           FRAMEWORK: ${{ inputs.framework }}   # through env, like the others: ${{ }} in run: is shell
-          FLUTTER_VERSION: ${{ inputs.flutter_version || vars.FLUTTER_VERSION }}
+          FLUTTER_VERSION: ${{ vars.FLUTTER_VERSION }}
         run: bash scripts/build/android.sh "$APP_DIR" "$FRAMEWORK"
       # Public: which source was built and the hash of the APK, nothing from inside it
       - name: What was built
@@ -242,7 +239,7 @@ jobs:
           ARTIFACT: ${{ inputs.ios_app_path }}
           IOS_SCHEME: ${{ vars.IOS_SCHEME }}   # optional repo variable, for projects with several schemes
           FRAMEWORK: ${{ inputs.framework }}   # through env, like the others: ${{ }} in run: is shell
-          FLUTTER_VERSION: ${{ inputs.flutter_version || vars.FLUTTER_VERSION }}
+          FLUTTER_VERSION: ${{ vars.FLUTTER_VERSION }}
         run: bash scripts/build/ios.sh "$APP_DIR" "$FRAMEWORK"
       - name: Encrypt .app
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
