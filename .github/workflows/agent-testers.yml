@@ -174,6 +174,7 @@ jobs:
           ARTIFACT: ${{ inputs.apk_path }}
           FRAMEWORK: ${{ inputs.framework }}   # through env, like the others: ${{ }} in run: is shell
           FLUTTER_VERSION: ${{ vars.FLUTTER_VERSION }}
+          ENSURE_ANDROID_NDK: "1"
         run: bash scripts/build/android.sh "$APP_DIR" "$FRAMEWORK"
       # Public: which source was built and the hash of the APK, nothing from inside it
       - name: What was built
@@ -240,6 +241,7 @@ jobs:
           IOS_SCHEME: ${{ vars.IOS_SCHEME }}   # optional repo variable, for projects with several schemes
           FRAMEWORK: ${{ inputs.framework }}   # through env, like the others: ${{ }} in run: is shell
           FLUTTER_VERSION: ${{ vars.FLUTTER_VERSION }}
+          ENSURE_ANDROID_NDK: "1"
         run: bash scripts/build/ios.sh "$APP_DIR" "$FRAMEWORK"
       - name: Encrypt .app
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }

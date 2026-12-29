@@ -156,8 +156,9 @@ if ($SyncDotEnvFromProject) {
         exit 1
     }
     $envContent = Get-Content -Path $envFile -Raw
-    if ($envContent -match "127\.0\.0\.1|localhost|10\.0\.2\.2|192\.168\.") {
-        Write-Warning "$envFile contains a local/LAN URL. Cloud GitHub Actions emulators cannot reach your local LAN!"
+    $activeEnvLines = (Get-Content -Path $envFile | Where-Object { $_ -notmatch "^\s*#" }) -join "`n"
+    if ($activeEnvLines -match "127\.0\.0\.1|localhost|10\.0\.2\.2|192\.168\.") {
+        Write-Warning "$envFile has an active local/LAN URL. Cloud GitHub Actions emulators cannot reach your local LAN!"
         $cont = Read-Host "Continue uploading APP_DOTENV anyway? (y/N)"
         if ($cont -notmatch "^[Yy]") { exit 1 }
     }

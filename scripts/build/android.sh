@@ -14,6 +14,33 @@ fail() { echo "::error::Android build failed ($FW): see the encrypted build log"
 npm_install() { [ -f package.json ] && { q npm ci || q npm install; }; return 0; }
 apk() { find "${1:-.}" -path "*build/outputs/apk/*$2*/*.apk" -not -name '*androidTest*' -not -name '*unaligned*' | head -1; }
 
+ensure_android_sdk() {
+  [ "${ENSURE_ANDROID_NDK:-}" = 1 ] || return 0
+  local sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}} sm="" c f v ndks="27.0.12077973"
+  [ -n "$sdk" ] && [ -d "$sdk" ] || return 0
+  unset ANDROID_NDK ANDROID_NDK_HOME ANDROID_NDK_ROOT
+  if [ ! -w "$sdk" ] && command -v sudo >/dev/null 2>&1; then
+    sudo chown -R "$(id -u):$(id -g)" "$sdk" 2>/dev/null || true
+  fi
+  for c in "$sdk/cmdline-tools/latest/bin/sdkmanager" "$sdk/tools/bin/sdkmanager"; do
+    [ -x "$c" ] && sm=$c && break
+  done
+  [ -n "$sm" ] || return 0
+  yes | "$sm" --licenses >/dev/null 2>&1 || true
+  for f in android/app/build.gradle android/app/build.gradle.kts app/build.gradle app/build.gradle.kts \
+           "${RUNNER_TEMP:-/tmp}/flutter/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt"; do
+    [ -f "$f" ] || continue
+    while IFS= read -r v; do
+      [ -n "$v" ] && ndks="$ndks $v"
+    done <<EOF
+$(grep -E 'ndkVersion' "$f" 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+|[0-9]+\.[0-9]+\.[0-9]+' || true)
+EOF
+  done
+  for v in $ndks; do
+    [ -f "$sdk/ndk/$v/source.properties" ] || q "$sm" "ndk;$v" || true
+  done
+}
+
 . "$ROOT/scripts/build/args.sh"; BUILD_ARGV=()
 if [ -n "${BUILD_COMMAND:-}" ]; then
   [ -n "${BUILD_ARGS:-}${BUILD_ARGS_SECRET:-}" ] && echo "::warning::build_args is ignored with a custom android_build command"
@@ -26,6 +53,7 @@ else build_args || exit 1; case "$FW" in
       if [ -f .env.example ]; then cp .env.example .env; else : > .env; fi
     fi
     . "$ROOT/scripts/build/flutter_sdk.sh"; flutter_sdk || fail
+    ensure_android_sdk
     q flutter pub get || fail
     # Debug, like the iOS Simulator build: no signing key needed, a faster build,
     # and Flutter draws its overflow warnings on screen, where the agents see them
